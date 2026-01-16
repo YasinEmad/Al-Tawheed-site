@@ -7,9 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, BookOpen, Home, Shield, GraduationCap } from "lucide-react";
 import Button from "@/components/Ui/button";
 
-const navLinks = [
-  { href: "/courses", label: "الدورات", icon: BookOpen },
+const navLinks = [  
   { href: "/admin", label: "لوحة التحكم", icon: Shield },
+
+  { href: "/courses", label: "الدورات", icon: BookOpen },
   { href: "/", label: "الرئيسية", icon: Home },
 ];
 
