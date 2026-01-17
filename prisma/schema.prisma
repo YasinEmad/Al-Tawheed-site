@@ -1,0 +1,32 @@
+// prisma/schema.prisma
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Course {
+  id          Int      @id @default(autoincrement())
+  title       String
+  instructor  String
+  duration    String
+  level       String
+  category    String
+  image       String
+  description String
+  students    String
+  lessons     Lesson[]
+  createdAt   DateTime @default(now())
+}
+
+model Lesson {
+  id       Int    @id @default(autoincrement())
+  title    String
+  duration String
+  courseId Int
+  course   Course @relation(fields: [courseId], references: [id])
+}
