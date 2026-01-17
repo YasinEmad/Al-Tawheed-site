@@ -1,29 +1,31 @@
 // src/app/courses/[id]/page.tsx
-import { Clock, User, BookOpen, ChevronRight, PlayCircle, ShieldCheck } from "lucide-react";
+import { prisma } from "@/lib/prisma"; 
+import { notFound } from "next/navigation";
+import { Clock, User, ChevronRight, PlayCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import Button from "@/components/Ui/button";
+// استيراد نوع Lesson من Prisma لضمان دقة البيانات
+import { Lesson } from "@prisma/client";
 
-// دالة محاكية لجلب البيانات (مستقبلاً ستكون من قاعدة البيانات)
-async function getCourseData(id: string) {
-  return {
-    id,
-    title: "شرح كتاب التوحيد",
-    instructor: "د. عبد الله المنصور",
-    description: "دورة تأصيلية شاملة تتناول قضايا العقيدة الإسلامية من خلال شرح مفصل لكتاب التوحيد، مع التركيز على التطبيقات المعاصرة وفهم السلف الصالح.",
-    image: "https://images.unsplash.com/photo-1585036156171-3839efc229b7",
-    duration: "12 حصة",
-    students: "540 طالب",
-    lessons: [
-      { title: "مقدمة في علم التوحيد", duration: "45 دقيقة" },
-      { title: "فضل التوحيد وما يكفر من الذنوب", duration: "60 دقيقة" },
-      { title: "من حقق التوحيد دخل الجنة بغير حساب", duration: "55 دقيقة" },
-    ]
-  };
-}
+export default async function CourseDetailsPage({ 
+  params 
+}: { 
+  params: Promise<{ id: string }> 
+}) {
+  
+  // 1. انتظار الـ params واستخراج الـ id
+  const resolvedParams = await params;
+  const courseId = parseInt(resolvedParams.id);
 
-export default async function CourseDetailsPage({ params }: { params: { id: string } }) {
-  const course = await getCourseData(params.id);
+  // 2. سحب الكورس مع الدروس التابعة له
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    include: { lessons: true }
+  });
+
+  // إذا الكورس مش موجود في قاعدة البيانات
+  if (!course) notFound();
 
   return (
     <main className="min-h-screen bg-white pt-24 pb-12 text-right" dir="rtl">
@@ -31,60 +33,53 @@ export default async function CourseDetailsPage({ params }: { params: { id: stri
         
         {/* Breadcrumbs - مسار التنقل */}
         <nav className="flex items-center gap-2 text-slate-400 text-sm mb-8">
-          <Link href="/" className="hover:text-green-600">الرئيسية</Link>
-          <ChevronRight className="w-4 h-4 rotate-180" />
-          <Link href="/courses" className="hover:text-green-600">الدورات</Link>
-          <ChevronRight className="w-4 h-4 rotate-180" />
+          <Link href="/courses" className="hover:text-green-600 transition-colors">الدورات</Link>
+          <ChevronRight className="w-4 h-4" />
           <span className="text-slate-900 font-medium">{course.title}</span>
         </nav>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-          
-          {/* العمود الأيمن: تفاصيل الدورة */}
+          {/* العمود الأيمن: محتوى الكورس */}
           <div className="lg:col-span-2 space-y-8">
-            <h1 className="text-3xl md:text-5xl font-black text-slate-900 leading-tight">
-              {course.title}
-            </h1>
-
-            <div className="flex flex-wrap gap-6 text-slate-600">
+            <h1 className="text-4xl font-black text-slate-900">{course.title}</h1>
+            
+            <div className="flex gap-6 text-slate-600">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5 text-green-600" />
                 <span>الشيخ: {course.instructor}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-green-600" />
-                <span>مدة الدورة: {course.duration}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-green-600" />
-                <span>المنهج: تأصيلي</span>
+                <span>المدة: {course.duration}</span>
               </div>
             </div>
 
-            <div className="relative aspect-video w-full rounded-[2rem] overflow-hidden shadow-2xl border border-slate-100">
+            <div className="relative aspect-video rounded-[2rem] overflow-hidden shadow-2xl">
               <Image 
                 src={course.image} 
                 alt={course.title} 
                 fill 
                 className="object-cover"
+                priority // عشان الصورة تحمل بسرعة لأنها أهم عنصر بصري
               />
             </div>
 
             <div className="space-y-4">
-              <h2 className="text-2xl font-bold text-slate-900">عن الدورة</h2>
-              <p className="text-slate-600 text-lg leading-relaxed">
-                {course.description}
-              </p>
+              <h2 className="text-2xl font-bold">عن الدورة</h2>
+              <p className="text-slate-600 text-lg leading-relaxed">{course.description}</p>
             </div>
 
-            {/* خطة الدورة (Curriculum) */}
+            {/* عرض الدروس */}
             <div className="space-y-4">
-              <h2 className="text-2xl font-bold text-slate-900">محتوى الدورة</h2>
+              <h2 className="text-2xl font-bold">محتوى الدورة</h2>
               <div className="space-y-3">
-                {course.lessons.map((lesson, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100 group hover:border-green-200 transition-all">
+                {course.lessons.map((lesson: Lesson, idx: number) => (
+                  <div 
+                    key={lesson.id} 
+                    className="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100 hover:border-green-200 transition-colors group"
+                  >
                     <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-green-600 font-bold shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-green-600 font-bold shadow-sm group-hover:bg-green-600 group-hover:text-white transition-colors">
                         {idx + 1}
                       </div>
                       <span className="font-bold text-slate-700">{lesson.title}</span>
@@ -99,31 +94,18 @@ export default async function CourseDetailsPage({ params }: { params: { id: stri
             </div>
           </div>
 
-          {/* العمود الأيسر: بطاقة الاشتراك (Sidebar) */}
+          {/* Sidebar - القائمة الجانبية */}
           <div className="lg:col-span-1">
-            <div className="sticky top-28 p-8 rounded-[2.5rem] bg-white border border-green-50 shadow-xl shadow-green-900/5 space-y-6">
+            <div className="sticky top-28 p-8 rounded-[2.5rem] bg-white border border-green-50 shadow-xl space-y-6">
               <div className="text-center space-y-2">
                 <span className="text-slate-400 text-sm">رسوم الدورة</span>
                 <div className="text-4xl font-black text-green-600">مجانية</div>
               </div>
-
-              <Button className="w-full h-16 text-lg bg-green-600 hover:bg-green-700 text-white rounded-2xl shadow-lg shadow-green-100">
-                سجل الآن في الدورة
+              <Button className="w-full h-16 text-lg bg-green-600 hover:bg-green-700 text-white rounded-2xl transition-all shadow-lg shadow-green-100">
+                سجل الآن
               </Button>
-
-              <div className="space-y-4 pt-4">
-                <div className="flex items-center gap-3 text-slate-600 text-sm">
-                  <ShieldCheck className="w-5 h-5 text-green-500" />
-                  <span>شهادة معتمدة عند الإتمام</span>
-                </div>
-                <div className="flex items-center gap-3 text-slate-600 text-sm">
-                  <User className="w-5 h-5 text-green-500" />
-                  <span>انضم لـ {course.students} طالب</span>
-                </div>
-              </div>
             </div>
           </div>
-
         </div>
       </div>
     </main>
